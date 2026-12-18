@@ -254,7 +254,8 @@ void agc_process_frame(agc_state_t *agc,
                 lc_scale[idx] = float_s32_to_s32(agc->lc_gain, lc_scale_bfp.exp);
             } else if (float_s32_gt(lc_target_gain, agc->lc_gain)) {
                 agc->lc_gain = float_s32_mul(agc->lc_gain, agc->config.lc_gamma_inc);
-                if (float_s32_gt(agc->lc_gain, lc_target_gain)) {
+                // The ramp is a factor for each sample, so it cannot leave a gain of 0
+                if (agc->lc_gain.mant == 0 || float_s32_gt(agc->lc_gain, lc_target_gain)) {
                     agc->lc_gain = lc_target_gain;
                 }
                 lc_scale[idx] = float_s32_to_s32(agc->lc_gain, lc_scale_bfp.exp);
