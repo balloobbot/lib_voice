@@ -208,7 +208,13 @@ void ic_filter(
     // as it has not been found to aid ASR performance
 
     // Window error. Calculate output
+    // ic_create_output() replaces the overlap with the one for the next frame. A reset below makes the
+    // output of this frame again, so keep the overlap of the previous frame for it.
+    int32_t DWORD_ALIGNED overlap_prev[IC_Y_CHANNELS][IC_FRAME_OVERLAP];
+    bfp_s32_t overlap_prev_bfp[IC_Y_CHANNELS];
     for(int ch=0; ch<IC_Y_CHANNELS; ch++) {
+        overlap_prev_bfp[ch] = state->overlap_bfp[ch];
+        vpu_memcpy(overlap_prev[ch], state->overlap_bfp[ch].data, IC_FRAME_OVERLAP*sizeof(int32_t));
         ic_create_output(state, output, ch);
     }
 
@@ -229,6 +235,11 @@ void ic_filter(
     ic_calc_fast_ratio(ad_state);
 
     if((float_s32_gt(ad_state->fast_ratio, ad_config->fast_ratio_threshold))&&(ad_config->adaption_config == IC_ADAPTION_AUTO)){
+        for(int ch=0; ch<IC_Y_CHANNELS; ch++) {
+            vpu_memcpy(state->overlap_bfp[ch].data, overlap_prev[ch], IC_FRAME_OVERLAP*sizeof(int32_t));
+            state->overlap_bfp[ch].exp = overlap_prev_bfp[ch].exp;
+            state->overlap_bfp[ch].hr = overlap_prev_bfp[ch].hr;
+        }
         ic_reset_filter(state, output);
     }
 }
