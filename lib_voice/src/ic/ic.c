@@ -258,19 +258,29 @@ void ic_adapt(ic_state_t *state){
     // Calculate leakage and mu for adaption
     ic_mu_control_system(state, vnr);
    
-    // Calculate inv_X_energy
-    for(int ch=0; ch<IC_X_CHANNELS; ch++) {
-        ic_calc_inv_X_energy(state, ch);
-    }
-   
-    // Adapt h_hat
+    // With a mu of 0 the update of h_hat is 0: skip its calculation
+    unsigned adapt = 0;
     for(int ych=0; ych<IC_Y_CHANNELS; ych++) {
-        // There's only enough memory to store IC_X_CHANNELS worth of T data and not IC_Y_CHANNELS*IC_X_CHANNELS so the y_channels for loop cannot be run in parallel
         for(int xch=0; xch<IC_X_CHANNELS; xch++) {
-            ic_compute_T(state, ych, xch);
-
+            adapt |= (state->mu[ych][xch].mant != 0);
         }
-        ic_filter_adapt(state);
+    }
+
+    if(adapt) {
+        // Calculate inv_X_energy
+        for(int ch=0; ch<IC_X_CHANNELS; ch++) {
+            ic_calc_inv_X_energy(state, ch);
+        }
+
+        // Adapt h_hat
+        for(int ych=0; ych<IC_Y_CHANNELS; ych++) {
+            // There's only enough memory to store IC_X_CHANNELS worth of T data and not IC_Y_CHANNELS*IC_X_CHANNELS so the y_channels for loop cannot be run in parallel
+            for(int xch=0; xch<IC_X_CHANNELS; xch++) {
+                ic_compute_T(state, ych, xch);
+
+            }
+            ic_filter_adapt(state);
+        }
     }
 
     // Apply h_hat leakage to slowly forget adaption
