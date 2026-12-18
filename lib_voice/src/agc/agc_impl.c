@@ -266,9 +266,17 @@ void agc_process_frame(agc_state_t *agc,
         bfp_s32_mul(&output_bfp, &output_bfp, &lc_scale_bfp);
     }
 
-    if (agc->config.soft_clipping) {
+    // No sample can reach the soft-clipping threshold when the largest magnitude that the headroom
+    // allows, 2^(31 - hr + exp), is below 0.5 (exp + 31 - hr <= -2)
+    if (agc->config.soft_clipping && (output_bfp.exp + 31 - (exponent_t)output_bfp.hr) >= -1) {
+        // The threshold as a mantissa of the output. It saturates when the output cannot hold 0.5,
+        // and apply_soft_clipping() still makes the exact test.
+        const int32_t thresh = float_s32_to_s32(AGC_SOFT_CLIPPING_THRESH, output_bfp.exp);
         for (unsigned idx = 0; idx < AGC_FRAME_ADVANCE; ++idx) {
-            output[idx] = apply_soft_clipping(output[idx], output_bfp.exp);
+            const int32_t sample = output[idx];
+            if (sample >= thresh || sample <= -thresh) {
+                output[idx] = apply_soft_clipping(sample, output_bfp.exp);
+            }
         }
     }
 
